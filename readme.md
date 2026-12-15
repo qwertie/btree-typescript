@@ -95,7 +95,7 @@ The "scanning" methods (`forEach, forRange, editRange, deleteRange`) will normal
 - Get the intersection (overlap) between two trees: `tree1.intersect(tree2, (k, val1, val2) => val1)`
 - Get the union (combination) of two trees: `tree1.union(tree2, (k, val1, val2) => val1)`
 - Get a copy without keys from another tree: `tree1.subtract(tree2)`
-- Get a copy without a range of keys, sharing all untouched subtrees: `tree.omit({ gte: lo, lt: hi })`
+- Get a copy without a range of keys in O(log size) time, sharing all untouched subtrees: `tree.withoutRange(lo, hi, includeHi)` or `tree.withoutRange({ '>': lo, '<=': hi })`
 - Fast bulk load: `BTreeEx.bulkLoad(entries, 32)`
 - For more information, **see [full documentation](https://github.com/qwertie/btree-typescript/blob/master/extended/index.ts) in the source code.**
 
@@ -595,53 +595,53 @@ Benchmarks (in milliseconds for integer keys/values)
     49.97   baseline: Subtract 1000000+1000000 sparse-overlap trees
             baseline: 32228/32259 shared nodes, 0/32259 underfilled nodes, 99.99% average load factor
 
-### Omitting a key range from B+ trees (vs non-accelerated baseline algorithm) ###
+### Removing a key range with BTreeEx.withoutRange (vs core BTree.withoutRange as the baseline) ###
 
 #### Middle half removed
 
-    0.01    omit:     Omit middle 50 of 100 keys
-            omit:     1/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
-    0       baseline: Omit middle 50 of 100 keys
-            baseline: 0/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
-    0       omit:     Omit middle 500 of 1000 keys
-            omit:     15/18 shared nodes, 0/18 underfilled nodes, 89.76% average load factor
-    0.02    baseline: Omit middle 500 of 1000 keys
-            baseline: 15/18 shared nodes, 0/18 underfilled nodes, 89.76% average load factor
-    0.01    omit:     Omit middle 5000 of 10000 keys
-            omit:     159/165 shared nodes, 0/165 underfilled nodes, 97.80% average load factor
-    0.21    baseline: Omit middle 5000 of 10000 keys
-            baseline: 160/165 shared nodes, 2/165 underfilled nodes, 97.80% average load factor
-    0.01    omit:     Omit middle 50000 of 100000 keys
-            omit:     1609/1618 shared nodes, 0/1618 underfilled nodes, 99.69% average load factor
-    2.17    baseline: Omit middle 50000 of 100000 keys
-            baseline: 1610/1617 shared nodes, 3/1617 underfilled nodes, 99.75% average load factor
-    0.01    omit:     Omit middle 500000 of 1000000 keys
-            omit:     16125/16133 shared nodes, 0/16133 underfilled nodes, 99.98% average load factor
-    21.78   baseline: Omit middle 500000 of 1000000 keys
-            baseline: 16127/16134 shared nodes, 2/16134 underfilled nodes, 99.97% average load factor
+    0.01    withoutRange: Remove middle 50 of 100 keys
+            withoutRange: 1/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
+    0       baseline:     Remove middle 50 of 100 keys
+            baseline:     0/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
+    0       withoutRange: Remove middle 500 of 1000 keys
+            withoutRange: 15/18 shared nodes, 0/18 underfilled nodes, 89.76% average load factor
+    0.02    baseline:     Remove middle 500 of 1000 keys
+            baseline:     15/18 shared nodes, 0/18 underfilled nodes, 89.76% average load factor
+    0.01    withoutRange: Remove middle 5000 of 10000 keys
+            withoutRange: 159/165 shared nodes, 0/165 underfilled nodes, 97.80% average load factor
+    0.21    baseline:     Remove middle 5000 of 10000 keys
+            baseline:     160/165 shared nodes, 2/165 underfilled nodes, 97.80% average load factor
+    0.01    withoutRange: Remove middle 50000 of 100000 keys
+            withoutRange: 1609/1618 shared nodes, 0/1618 underfilled nodes, 99.69% average load factor
+    2.17    baseline:     Remove middle 50000 of 100000 keys
+            baseline:     1610/1617 shared nodes, 3/1617 underfilled nodes, 99.75% average load factor
+    0.01    withoutRange: Remove middle 500000 of 1000000 keys
+            withoutRange: 16125/16133 shared nodes, 0/16133 underfilled nodes, 99.98% average load factor
+    21.78   baseline:     Remove middle 500000 of 1000000 keys
+            baseline:     16127/16134 shared nodes, 2/16134 underfilled nodes, 99.97% average load factor
 
 #### Small range removed (10 keys)
 
-    0       omit:     Omit 10 middle keys of 100 keys
-            omit:     3/5 shared nodes, 0/5 underfilled nodes, 58.75% average load factor
-    0       baseline: Omit 10 middle keys of 100 keys
-            baseline: 3/5 shared nodes, 0/5 underfilled nodes, 58.75% average load factor
-    0.01    omit:     Omit 10 middle keys of 1000 keys
-            omit:     31/33 shared nodes, 0/33 underfilled nodes, 96.78% average load factor
-    0       baseline: Omit 10 middle keys of 1000 keys
-            baseline: 31/33 shared nodes, 0/33 underfilled nodes, 96.78% average load factor
-    0.01    omit:     Omit 10 middle keys of 10000 keys
-            omit:     320/325 shared nodes, 0/325 underfilled nodes, 99.17% average load factor
-    0       baseline: Omit 10 middle keys of 10000 keys
-            baseline: 321/324 shared nodes, 0/324 underfilled nodes, 99.47% average load factor
-    0.01    omit:     Omit 10 middle keys of 100000 keys
-            omit:     3222/3231 shared nodes, 0/3231 underfilled nodes, 99.83% average load factor
-    0       baseline: Omit 10 middle keys of 100000 keys
-            baseline: 3224/3228 shared nodes, 0/3228 underfilled nodes, 99.92% average load factor
-    0.02    omit:     Omit 10 middle keys of 1000000 keys
-            omit:     32253/32264 shared nodes, 0/32264 underfilled nodes, 99.98% average load factor
-    0       baseline: Omit 10 middle keys of 1000000 keys
-            baseline: 32255/32259 shared nodes, 0/32259 underfilled nodes, 100.00% average load factor
+    0       withoutRange: Remove 10 middle keys of 100 keys
+            withoutRange: 3/5 shared nodes, 0/5 underfilled nodes, 58.75% average load factor
+    0       baseline:     Remove 10 middle keys of 100 keys
+            baseline:     3/5 shared nodes, 0/5 underfilled nodes, 58.75% average load factor
+    0.01    withoutRange: Remove 10 middle keys of 1000 keys
+            withoutRange: 31/33 shared nodes, 0/33 underfilled nodes, 96.78% average load factor
+    0       baseline:     Remove 10 middle keys of 1000 keys
+            baseline:     31/33 shared nodes, 0/33 underfilled nodes, 96.78% average load factor
+    0.01    withoutRange: Remove 10 middle keys of 10000 keys
+            withoutRange: 320/325 shared nodes, 0/325 underfilled nodes, 99.17% average load factor
+    0       baseline:     Remove 10 middle keys of 10000 keys
+            baseline:     321/324 shared nodes, 0/324 underfilled nodes, 99.47% average load factor
+    0.01    withoutRange: Remove 10 middle keys of 100000 keys
+            withoutRange: 3222/3231 shared nodes, 0/3231 underfilled nodes, 99.83% average load factor
+    0       baseline:     Remove 10 middle keys of 100000 keys
+            baseline:     3224/3228 shared nodes, 0/3228 underfilled nodes, 99.92% average load factor
+    0.02    withoutRange: Remove 10 middle keys of 1000000 keys
+            withoutRange: 32253/32264 shared nodes, 0/32264 underfilled nodes, 99.98% average load factor
+    0       baseline:     Remove 10 middle keys of 1000000 keys
+            baseline:     32255/32259 shared nodes, 0/32259 underfilled nodes, 100.00% average load factor
 
 ### Intersection between B+ trees (vs non-accelerated baseline algorithm) ###
 
@@ -649,65 +649,65 @@ Benchmarks (in milliseconds for integer keys/values)
 
     0.01    intersect: Intersect 100+100 disjoint trees
             intersect: 0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
-    0.04    baseline:  Intersect 100+100 disjoint trees
-            baseline:  0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
+    0.04    baseline:      Intersect 100+100 disjoint trees
+            baseline:      0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
     0.01    intersect: Intersect 1000+1000 disjoint trees
             intersect: 0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
-    0.08    baseline:  Intersect 1000+1000 disjoint trees
-            baseline:  0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
+    0.08    baseline:      Intersect 1000+1000 disjoint trees
+            baseline:      0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
     0       intersect: Intersect 10000+10000 disjoint trees
             intersect: 0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
-    0.57    baseline:  Intersect 10000+10000 disjoint trees
-            baseline:  0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
+    0.57    baseline:      Intersect 10000+10000 disjoint trees
+            baseline:      0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
     0       intersect: Intersect 100000+100000 disjoint trees
             intersect: 0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
-    10.02   baseline:  Intersect 100000+100000 disjoint trees
-            baseline:  0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
+    10.02   baseline:      Intersect 100000+100000 disjoint trees
+            baseline:      0/0 shared nodes, 0/0 underfilled nodes, 0.00% average load factor
 
 #### Partial overlap (middle segment shared)
 
     0.02    intersect: Intersect 100+50 partially overlapping trees
             intersect: 0/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
-    0.02    baseline:  Intersect 100+50 partially overlapping trees
-            baseline:  0/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
+    0.02    baseline:      Intersect 100+50 partially overlapping trees
+            baseline:      0/3 shared nodes, 0/3 underfilled nodes, 54.17% average load factor
     0.14    intersect: Intersect 1000+500 partially overlapping trees
             intersect: 0/21 shared nodes, 0/21 underfilled nodes, 77.38% average load factor
-    0.51    baseline:  Intersect 1000+500 partially overlapping trees
-            baseline:  0/17 shared nodes, 0/17 underfilled nodes, 94.85% average load factor
+    0.51    baseline:      Intersect 1000+500 partially overlapping trees
+            baseline:      0/17 shared nodes, 0/17 underfilled nodes, 94.85% average load factor
     0.62    intersect: Intersect 10000+5000 partially overlapping trees
             intersect: 0/202 shared nodes, 0/202 underfilled nodes, 80.46% average load factor
-    1.71    baseline:  Intersect 10000+5000 partially overlapping trees
-            baseline:  0/163 shared nodes, 0/163 underfilled nodes, 98.96% average load factor
+    1.71    baseline:      Intersect 10000+5000 partially overlapping trees
+            baseline:      0/163 shared nodes, 0/163 underfilled nodes, 98.96% average load factor
     4.65    intersect: Intersect 100000+50000 partially overlapping trees
             intersect: 0/2002 shared nodes, 0/2002 underfilled nodes, 81.17% average load factor
-    17.16   baseline:  Intersect 100000+50000 partially overlapping trees
-            baseline:  0/1615 shared nodes, 0/1615 underfilled nodes, 99.87% average load factor
+    17.16   baseline:      Intersect 100000+50000 partially overlapping trees
+            baseline:      0/1615 shared nodes, 0/1615 underfilled nodes, 99.87% average load factor
 
 #### Interleaved keys (every other key shared)
 
     0.01    intersect: Intersect 200+100 interleaved trees
             intersect: 0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
-    0.02    baseline:  Intersect 200+100 interleaved trees
-            baseline:  0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
+    0.02    baseline:      Intersect 200+100 interleaved trees
+            baseline:      0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
     0.17    intersect: Intersect 2000+1000 interleaved trees
             intersect: 0/42 shared nodes, 0/42 underfilled nodes, 77.46% average load factor
-    0.28    baseline:  Intersect 2000+1000 interleaved trees
-            baseline:  0/33 shared nodes, 0/33 underfilled nodes, 97.73% average load factor
+    0.28    baseline:      Intersect 2000+1000 interleaved trees
+            baseline:      0/33 shared nodes, 0/33 underfilled nodes, 97.73% average load factor
     1.11    intersect: Intersect 20000+10000 interleaved trees
             intersect: 0/401 shared nodes, 0/401 underfilled nodes, 81.05% average load factor
-    3.16    baseline:  Intersect 20000+10000 interleaved trees
-            baseline:  0/324 shared nodes, 0/324 underfilled nodes, 99.57% average load factor
+    3.16    baseline:      Intersect 20000+10000 interleaved trees
+            baseline:      0/324 shared nodes, 0/324 underfilled nodes, 99.57% average load factor
     12.65   intersect: Intersect 200000+100000 interleaved trees
             intersect: 0/4002 shared nodes, 0/4002 underfilled nodes, 81.21% average load factor
-    73.05   baseline:  Intersect 200000+100000 interleaved trees
-            baseline:  0/3228 shared nodes, 0/3228 underfilled nodes, 99.93% average load factor
+    73.05   baseline:      Intersect 200000+100000 interleaved trees
+            baseline:      0/3228 shared nodes, 0/3228 underfilled nodes, 99.93% average load factor
 
 #### Large sparse-overlap trees (1M keys each, 10 overlaps per 100k)
 
     0.02    intersect: Intersect 1000000+1000000 sparse-overlap trees
             intersect: 0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
-    327.57  baseline:  Intersect 1000000+1000000 sparse-overlap trees
-            baseline:  0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
+    327.57  baseline:      Intersect 1000000+1000000 sparse-overlap trees
+            baseline:      0/5 shared nodes, 0/5 underfilled nodes, 65.00% average load factor
 
 ### forEachKeyInBoth ###
 
@@ -765,6 +765,14 @@ Benchmarks (in milliseconds for integer keys/values)
 
 Version history
 ---------------
+
+### v2.2.0 ###
+
+- PRs from Taylor Williams:
+  - `BTreeEx#withoutRange` now runs in O(log size) time regardless of how many keys it removes, sharing all untouched subtrees with the original. Besides `withoutRange(low, high, includeHigh)`, it accepts a range object such as `{ '>': low, '<=': high }`, which can express an exclusive lower bound or leave either end open. It is also available on plain `BTree`s as a standalone function from `sorted-btree/extended/withoutRange`. ([#57](https://github.com/qwertie/btree-typescript/pull/57))
+  - Added `BTree#getPairAt(index)`, which gets the pair at a given position in sorted order in O(log size) time ([#56](https://github.com/qwertie/btree-typescript/pull/56))
+  - `union` and `subtract` now rebuild the output tree more efficiently when the inputs' keys are interleaved: the runtime bound drops from O(runs × height²) to O(runs × height), where "runs" is the number of alternating runs of keys from either tree. Since B+ trees are shallow, typical speedups are small. ([#55](https://github.com/qwertie/btree-typescript/pull/55); [see also](https://taylorsw04.github.io/sublinear-set-operations-in-btrees/))
+- Fix `getRange` and `toArray` returning `maxLength + 1` pairs, and `toArray(0)` returning one pair (#60, [PR from Mradul Singh](https://github.com/qwertie/btree-typescript/pull/61))
 
 ### v2.1.2 ###
 

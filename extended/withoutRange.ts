@@ -12,18 +12,18 @@ import {
 } from './decompose';
 import { createCursor, Cursor, getKey, moveTo, noop } from './parallelWalk';
 
-type LowerBound<K> = { gt: K, gte?: never } | { gte: K, gt?: never };
-type UpperBound<K> = { lt: K, lte?: never } | { lte: K, lt?: never };
-type OptionalLowerBound<K> = { gt?: K, gte?: never } | { gte?: K, gt?: never };
-type OptionalUpperBound<K> = { lt?: K, lte?: never } | { lte?: K, lt?: never };
+type LowerBound<K> = { '>': K, '>='?: never } | { '>=': K, '>'?: never };
+type UpperBound<K> = { '<': K, '<='?: never } | { '<=': K, '<'?: never };
+type OptionalLowerBound<K> = { '>'?: K, '>='?: never } | { '>='?: K, '>'?: never };
+type OptionalUpperBound<K> = { '<'?: K, '<='?: never } | { '<='?: K, '<'?: never };
 
 /**
- * A range of keys, described by a lower bound (`gt` or `gte`), an upper bound (`lt` or `lte`), or both.
+ * A range of keys, described by a lower bound (`'>'` or `'>='`), an upper bound (`'<'` or `'<='`), or both.
  * At least one bound is required, and at most one of each kind may be given. A missing (or `undefined`)
  * bound leaves that end of the range open.
- * @example { gte: 5, lt: 10 } // 5 <= key < 10
- * @example { gt: 5 }          // key > 5
- * @example { lte: 10 }        // key <= 10
+ * @example { '>=': 5, '<': 10 } // 5 <= key < 10
+ * @example { '>': 5 }            // key > 5
+ * @example { '<=': 10 }          // key <= 10
  */
 export type KeyRange<K> = (LowerBound<K> & OptionalUpperBound<K>) | (OptionalLowerBound<K> & UpperBound<K>);
 
@@ -31,56 +31,79 @@ export type KeyRange<K> = (LowerBound<K> & OptionalUpperBound<K>) | (OptionalLow
 type KeyOf<TBTree> = TBTree extends BTree<infer K, any> ? K : never;
 
 /**
- * Error message used when `omit` is called with an invalid key range.
+ * Error message used when `withoutRange` is called with an invalid key range.
  * @internal
  */
-export const omitInvalidRangeErrorMsg =
-  "omit requires a range with at least one bound, and at most one of `gt`/`gte` and one of `lt`/`lte`.";
+export const invalidKeyRangeErrorMsg =
+  "withoutRange requires a range with at least one bound, and at most one of '>'/'>=' and one of '<'/'<='.";
 
 /**
- * Returns a new tree containing every entry of `tree` except those whose keys fall in the given range.
- * The input tree is not modified.
+ * Returns a copy of `tree` without the keys in the given range. The input tree is not modified.
  *
- * The runtime is `O(log(n))`. Subtrees that lie entirely outside the range are shared with the input tree rather
- * than copied.
- * @param tree The tree to omit keys from.
- * @param range The keys to omit, e.g. `{ gte: 5, lt: 10 }`. Omit a bound to leave that end of the range open.
- * @returns A new tree without the keys in the range.
- * @throws Error if the range has no bounds, or has both `gt` and `gte` or both `lt` and `lte`.
+ * Unlike `BTree.withoutRange`, which visits every removed key, this runs in `O(log(n))` time regardless of
+ * how many keys are removed. Subtrees that lie entirely outside the range are shared with the input tree
+ * rather than copied.
+ *
+ * The range is either `low, high, includeHigh` (the same arguments as `BTree.withoutRange`: `low` is
+ * inclusive, and `high` is inclusive only if `includeHigh`), or a {@link KeyRange} such as
+ * `{ '>': low, '<=': high }`, which can also express an exclusive lower bound or an open end.
+ * @param tree The tree to remove keys from.
+ * @param returnThisIfUnchanged If true, `tree` itself is returned when the range contains no keys.
+ * @returns A new tree of the same class as `tree`, without the keys in the range.
+ * @throws Error if a {@link KeyRange} has no bounds, or has both `'>'` and `'>='` or both `'<'` and `'<='`.
  */
-export default function omit<TBTree extends BTree<any, any>>(tree: TBTree, range: KeyRange<KeyOf<TBTree>>): TBTree {
-  const { gt, gte, lt, lte } = range;
-  if ((gt !== undefined && gte !== undefined) || (lt !== undefined && lte !== undefined))
-    throw new Error(omitInvalidRangeErrorMsg);
-  const start = gt !== undefined ? gt : gte;
-  const end = lt !== undefined ? lt : lte;
-  if (start === undefined && end === undefined)
-    throw new Error(omitInvalidRangeErrorMsg);
-  const includeStart = gt === undefined;
-  const includeEnd = lt === undefined;
+export default function withoutRange<TBTree extends BTree<any, any>>(
+  tree: TBTree, low: KeyOf<TBTree>, high: KeyOf<TBTree>, includeHigh: boolean, returnThisIfUnchanged?: boolean): TBTree;
+export default function withoutRange<TBTree extends BTree<any, any>>(
+  tree: TBTree, range: KeyRange<KeyOf<TBTree>>, returnThisIfUnchanged?: boolean): TBTree;
+export default function withoutRange<TBTree extends BTree<any, any>>(
+  tree: TBTree, lowOrRange: any, highOrReturnThis?: any, includeHigh?: boolean, returnThisIfUnchanged?: boolean): TBTree {
+  type K = KeyOf<TBTree>;
+  let start: K | undefined, end: K | undefined, includeStart: boolean, includeEnd: boolean;
+  if (arguments.length >= 4) {
+    // (tree, low, high, includeHigh, returnThisIfUnchanged?)
+    start = lowOrRange;
+    end = highOrReturnThis;
+    includeStart = true;
+    includeEnd = !!includeHigh;
+  } else {
+    // (tree, range, returnThisIfUnchanged?)
+    const range = lowOrRange as { '>'?: K, '>='?: K, '<'?: K, '<='?: K };
+    const gt = range['>'], gte = range['>='], lt = range['<'], lte = range['<='];
+    if ((gt !== undefined && gte !== undefined) || (lt !== undefined && lte !== undefined))
+      throw new Error(invalidKeyRangeErrorMsg);
+    start = gt !== undefined ? gt : gte;
+    end = lt !== undefined ? lt : lte;
+    if (start === undefined && end === undefined)
+      throw new Error(invalidKeyRangeErrorMsg);
+    includeStart = gt === undefined;
+    includeEnd = lt === undefined;
+    returnThisIfUnchanged = highOrReturnThis;
+  }
+  const unchanged = () => returnThisIfUnchanged ? tree : tree.clone();
 
-  const _tree = tree as unknown as BTreeWithInternals<KeyOf<TBTree>, unknown>;
+  const _tree = tree as unknown as BTreeWithInternals<K, unknown>;
   const root = _tree._root;
   const cmp = _tree._compare;
-  // O(1) checks for cases in which nothing can be omitted
+  // O(1) checks for cases in which nothing can be removed
   if (root.size() === 0)
-    return tree.clone();
+    return unchanged();
   if (start !== undefined) {
     const startVsMax = cmp(start, root.maxKey());
     if (startVsMax > 0 || (startVsMax === 0 && !includeStart))
-      return tree.clone();
+      return unchanged();
     if (end !== undefined) {
       const order = cmp(start, end);
       if (order > 0 || (order === 0 && !(includeStart && includeEnd)))
-        return tree.clone();
+        return unchanged();
     }
   }
 
   const decomposed = decomposeOmittingRange(_tree, start, includeStart, end, includeEnd);
-  // If decomposed is undefined, then the key range is empty and there is nothing to omit
+  // If decomposed is undefined, then the key range is empty and there is nothing to remove
   if (decomposed === undefined)
-    return tree.clone();
-  const constructor = tree.constructor as BTreeConstructor<TBTree, KeyOf<TBTree>, unknown>;
+    return unchanged();
+  const constructor = tree.constructor as BTreeConstructor<TBTree, K, unknown>;
   return buildFromDecomposition(constructor, _tree._maxNodeSize, decomposed, cmp, _tree._maxNodeSize);
 }
 

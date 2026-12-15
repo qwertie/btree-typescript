@@ -4,8 +4,8 @@ import diffAgainst from './diffAgainst';
 import forEachKeyInBoth from './forEachKeyInBoth';
 import forEachKeyNotIn from './forEachKeyNotIn';
 import intersect from './intersect';
-import omit from './omit';
-import type { KeyRange } from './omit';
+import withoutRange from './withoutRange';
+import type { KeyRange } from './withoutRange';
 import subtract from './subtract';
 import union from './union';
 import { bulkLoadRoot } from './bulkLoad';
@@ -184,21 +184,32 @@ export class BTreeEx<K = any, V = any> extends BTree<K, V> {
   }
 
   /**
-   * Returns a new tree containing every entry of this tree except those whose keys fall in the given range.
-   * This tree is not modified.
+   * Returns a copy of this tree without the keys in the given range. This tree is not modified.
    *
-   * The range has a lower bound (`gt` or `gte`), an upper bound (`lt` or `lte`), or both. A missing bound
-   * leaves that end of the range open: `omit({ lt: k })` removes every key before `k`, and `omit({ gte: k })`
-   * removes `k` and every key after it.
-   *
-   * The runtime is `O(log(n))`. Subtrees that lie entirely outside the range are shared with this tree rather
+   * Unlike `BTree.withoutRange`, which visits every removed key, this runs in `O(log(n))` time regardless of
+   * how many keys are removed. Subtrees that lie entirely outside the range are shared with this tree rather
    * than copied.
-   * @param range The keys to omit, e.g. `{ gte: 5, lt: 10 }`.
+   *
+   * The range is either `low, high, includeHigh`, as in `BTree.withoutRange` (`low` is inclusive, and `high`
+   * is inclusive only if `includeHigh`), or a {@link KeyRange} with a lower bound (`'>'` or `'>='`), an upper
+   * bound (`'<'` or `'<='`), or both. A missing bound leaves that end of the range open:
+   * `withoutRange({ '<': k })` removes every key before `k`, and `withoutRange({ '>': k })` removes every key
+   * after `k`.
+   * @param returnThisIfUnchanged If true, this tree itself is returned when the range contains no keys.
    * @returns A new `BTreeEx` without the keys in the range.
-   * @throws Error if the range has no bounds, or has both `gt` and `gte` or both `lt` and `lte`.
+   * @throws Error if a {@link KeyRange} has no bounds, or has both `'>'` and `'>='` or both `'<'` and `'<='`.
    */
-  omit(range: KeyRange<K>): BTreeEx<K, V> {
-    return omit<BTreeEx<K, V>>(this, range);
+  withoutRange(low: K, high: K, includeHigh: boolean, returnThisIfUnchanged?: boolean): this;
+  withoutRange(range: KeyRange<K>, returnThisIfUnchanged?: boolean): this;
+  withoutRange(lowOrRange: any, highOrReturnThis?: any, includeHigh?: boolean, returnThisIfUnchanged?: boolean): this {
+    if (arguments.length >= 3)
+      return withoutRange(this, lowOrRange, highOrReturnThis, !!includeHigh, returnThisIfUnchanged);
+    return withoutRange(this, lowOrRange, highOrReturnThis);
+  }
+
+  /** See {@link BTree.without}. Removing one key uses the core algorithm, which is faster for tiny ranges. */
+  without(key: K, returnThisIfUnchanged?: boolean): this {
+    return super.withoutRange(key, key, true, returnThisIfUnchanged);
   }
 }
 
@@ -215,6 +226,6 @@ export interface BTreeEx<K = any, V = any> {
   mapValues<R>(callback: (v: V, k: K, counter: number) => R): BTreeEx<K, R>;
 }
 
-export type { KeyRange } from './omit';
+export type { KeyRange } from './withoutRange';
 
 export default BTreeEx;
