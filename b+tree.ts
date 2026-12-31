@@ -1211,6 +1211,11 @@ export class BNode<K,V> {
     }
   }
 
+  /** Whether this leaf has its own values array instead of the shared undefined array. */
+  hasValues() {
+    return this.values !== undefVals;
+  }
+
   reifyValues() {
     if (this.values === undefVals)
       return this.values = this.values.slice(0, this.keys.length);
@@ -1306,7 +1311,7 @@ export class BNode<K,V> {
               i--;
               iHigh--;
             } else if (result.hasOwnProperty('value')) {
-              if (result.value !== undefined)
+              if (values === undefVals && result.value !== undefined)
                 values = this.reifyValues();
               values[i] = result.value!;
             }

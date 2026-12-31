@@ -867,20 +867,24 @@ function balanceLeavesRight<K,V>(parent: BNodeInternal<K,V>, underfilled: BNode<
   const sibling = parent.children[siblingIndex];
   const index = sibling.keys.length - toTake;
   // Note: reifyValues() relies on keys.length, so values must be moved before keys
-  const movedValues = sibling.reifyValues().splice(index);
+  if (sibling.hasValues() || underfilled.hasValues()) {
+    const movedValues = sibling.reifyValues().splice(index);
+    const values = underfilled.reifyValues();
+    values.unshift.apply(values, movedValues);
+  }
   const movedKeys = sibling.keys.splice(index);
-  const values = underfilled.reifyValues();
-  values.unshift.apply(values, movedValues);
   underfilled.keys.unshift.apply(underfilled.keys, movedKeys);
   parent.keys[siblingIndex] = sibling.maxKey();
 }
 
 function balanceLeavesLeft<K,V>(parent: BNodeInternal<K,V>, underfilled: BNode<K, V>, toTake: number): void {
   const sibling = parent.children[1];
-  const movedValues = sibling.reifyValues().splice(0, toTake);
+  if (sibling.hasValues() || underfilled.hasValues()) {
+    const movedValues = sibling.reifyValues().splice(0, toTake);
+    const values = underfilled.reifyValues();
+    values.push.apply(values, movedValues);
+  }
   const movedKeys = sibling.keys.splice(0, toTake);
-  const values = underfilled.reifyValues();
-  values.push.apply(values, movedValues);
   underfilled.keys.push.apply(underfilled.keys, movedKeys);
   parent.keys[0] = underfilled.maxKey();
 }
@@ -894,7 +898,9 @@ function mergeRightEntries<K, V>(leaf: BNode<K, V>, entries: BNode<K, V>): void 
 }
 
 function mergeLeftEntries<K, V>(leaf: BNode<K, V>, entries: BNode<K, V>): void{
-  const values = leaf.reifyValues();
-  values.unshift.apply(values, entries.reifyValues());
+  if (leaf.hasValues() || entries.hasValues()) {
+    const values = leaf.reifyValues();
+    values.unshift.apply(values, entries.reifyValues());
+  }
   leaf.keys.unshift.apply(leaf.keys, entries.keys);
 }
