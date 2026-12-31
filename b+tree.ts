@@ -1394,7 +1394,7 @@ export class BNodeInternal<K,V> extends BNode<K,V> {
 
   get(key: K, defaultValue: V|undefined, tree: BTree<K,V>): V|undefined {
     var i = this.indexOf(key, 0, tree._compare), children = this.children;
-    return i < children.length ? children[i].get(key, defaultValue, tree) : undefined;
+    return i < children.length ? children[i].get(key, defaultValue, tree) : defaultValue;
   }
 
   getPairOrNextLower(key: K, compare: (a: K, b: K) => number, inclusive: boolean, reusedArray: [K,V]): [K,V]|undefined {

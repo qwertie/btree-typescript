@@ -739,6 +739,20 @@ function testBTree(maxNodeSize: number)
     expect(tree.getRange(10, 50, false, 5)).toEqual([[10,100],[11,110],[12,120],[13,130],[14,140]]);
   });
 
+  test(`get returns defaultValue for any missing key`, () => {
+    const tree = new BTree<number,number|undefined>(undefined, undefined, maxNodeSize);
+    expect(tree.get(0, -1)).toBe(-1);
+    for (let i = 0; i < 100; i++) {
+      tree.set(i, i * 10);
+      for (const missing of [-1, i / 2 + 0.25, i + 1])
+        expect(tree.get(missing, -1)).toBe(-1);
+      expect(tree.get(i, -1)).toBe(i * 10);
+    }
+    expect(tree.get(100)).toBeUndefined();
+    tree.set(100, undefined);
+    expect(tree.get(100, -1)).toBeUndefined();
+  });
+
   test(`Merging a leaf without values with one that has values keeps the values`, () => {
     const tree = new BTree<number,string|undefined>(undefined, undefined, maxNodeSize);
     for (let i = 0; i < maxNodeSize; i++)
