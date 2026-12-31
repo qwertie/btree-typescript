@@ -1211,6 +1211,11 @@ export class BNode<K,V> {
     }
   }
 
+  /** Whether this leaf has its own values array instead of the shared undefined array. */
+  hasValues() {
+    return this.values !== undefVals;
+  }
+
   reifyValues() {
     if (this.values === undefVals)
       return this.values = this.values.slice(0, this.keys.length);
@@ -1306,7 +1311,9 @@ export class BNode<K,V> {
               i--;
               iHigh--;
             } else if (result.hasOwnProperty('value')) {
-              values![i] = result.value!;
+              if (values === undefVals && result.value !== undefined)
+                values = this.reifyValues();
+              values[i] = result.value!;
             }
           }
           if (result.break !== undefined)
@@ -1320,13 +1327,12 @@ export class BNode<K,V> {
 
   /** Adds entire contents of right-hand sibling (rhs is left unchanged) */
   mergeSibling(rhs: BNode<K,V>, _: number) {
-    this.keys.push.apply(this.keys, rhs.keys);
-    if (this.values === undefVals) {
-      if (rhs.values === undefVals)
-        return;
-      this.values = this.values.slice(0, this.keys.length);
+    // Note: reifyValues() relies on keys.length, so it must be called before adding keys
+    if (this.values !== undefVals || rhs.values !== undefVals) {
+      const values = this.reifyValues();
+      values.push.apply(values, rhs.reifyValues());
     }
-    this.values.push.apply(this.values, rhs.reifyValues());
+    this.keys.push.apply(this.keys, rhs.keys);
   }
 }
 

@@ -739,6 +739,28 @@ function testBTree(maxNodeSize: number)
     expect(tree.getRange(10, 50, false, 5)).toEqual([[10,100],[11,110],[12,120],[13,130],[14,140]]);
   });
 
+  test(`Merging a leaf without values with one that has values keeps the values`, () => {
+    const tree = new BTree<number,string|undefined>(undefined, undefined, maxNodeSize);
+    for (let i = 0; i < maxNodeSize; i++)
+      tree.set(i, undefined);
+    tree.set(maxNodeSize, "last");
+    tree.delete(0);
+    tree.checkValid(true);
+    expect(tree.get(maxNodeSize)).toBe("last");
+    expect(tree.get(maxNodeSize - 1)).toBeUndefined();
+  });
+
+  test(`Editing values in a tree without values does not affect other trees`, () => {
+    const makeSet = () => new BTree<number,any>([[1, undefined], [2, undefined], [3, undefined]], undefined, maxNodeSize);
+    const tree = makeSet(), other = makeSet(), expected = other.toArray();
+    expect(tree.changeIfPresent(2, "two")).toBe(true);
+    expect(tree.toArray()).toEqual([[1, undefined], [2, "two"], [3, undefined]]);
+    expect(other.mapValues((_, k) => k * 10).toArray()).toEqual([[1, 10], [2, 20], [3, 30]]);
+    tree.checkValid(true);
+    expect(other.toArray()).toEqual(expected);
+    expect(makeSet().toArray()).toEqual(expected);
+  });
+
   describe(`Next higher/lower methods`, () => {
     test(`nextLower/nextHigher methods return undefined in an empty tree`, () => {
       const tree = new BTree<number,number>(undefined, undefined, maxNodeSize);

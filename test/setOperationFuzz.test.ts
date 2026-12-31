@@ -1,4 +1,5 @@
 import BTreeEx from '../extended';
+import { BNode } from '../b+tree';
 import MersenneTwister from 'mersenne-twister';
 import {
   expectTreeMatchesEntries,
@@ -145,5 +146,79 @@ describe('Set operation fuzz tests', () => {
       expectTreeMatchesEntries(treeB, treeBEntries);
       expectTreeMatchesEntries(treeC, treeCEntries);
     });
+  });
+});
+
+describe.each([4, 5, 10])('Set operations on trees without values, fanout %i', (maxNodeSize) => {
+  type Entries = Array<[number, string|undefined]>;
+  const buildTree = (from: number, toExclusive: number) => {
+    const tree = new BTreeEx<number, string|undefined>([], compare, maxNodeSize);
+    for (let key = from; key < toExclusive; key++)
+      tree.set(key, undefined);
+    return tree;
+  };
+  const expectEntries = (tree: BTreeEx<number, string|undefined>, entries: Entries) => {
+    tree.checkValid(true);
+    expect(tree.toArray()).toEqual(entries);
+  };
+  const SIZE = maxNodeSize * 4;
+
+  test('set-only leaf merges and balancing keep shared values', () => {
+    const end = SIZE + maxNodeSize * maxNodeSize;
+    for (const removeEdges of [false, true]) {
+      const lower = buildTree(0, 1), middle = buildTree(SIZE, end), higher = buildTree(end + 1, end + 2);
+      if (removeEdges) {
+        middle.delete(SIZE);
+        middle.delete(end - 1);
+      }
+      const lowerEntries = lower.toArray(), middleEntries = middle.toArray(), higherEntries = higher.toArray();
+      const reify = jest.spyOn(BNode.prototype, 'reifyValues');
+      try {
+        expectEntries(lower.union(middle, () => undefined), [...lowerEntries, ...middleEntries]);
+        expectEntries(middle.union(higher, () => undefined), [...middleEntries, ...higherEntries]);
+        expectEntries(lower, lowerEntries);
+        expectEntries(middle, middleEntries);
+        expectEntries(higher, higherEntries);
+        expect(reify).not.toHaveBeenCalled();
+      } finally {
+        reify.mockRestore();
+      }
+    }
+  });
+
+  test('union and withoutRange of trees with deleted keys and few values', () => {
+    const rng = new MersenneTwister(0xC0FFEE);
+    const makeRandomTree = (from: number, size: number, valueChance: number) => {
+      const tree = buildTree(from, from + size);
+      for (let i = 0; i < size; i++) {
+        const key = from + Math.floor(rng.random() * size);
+        if (rng.random() < valueChance)
+          tree.set(key, 'v' + key);
+        else
+          tree.delete(key);
+      }
+      return tree;
+    };
+    for (let i = 0; i < 300; i++) {
+      const lower = makeRandomTree(0, 1 + i % SIZE, 0.1), lowerEntries = lower.toArray();
+      const higher = makeRandomTree(SIZE, 1 + (i * 7) % SIZE, 0.1), higherEntries = higher.toArray();
+      const both = lower.union(higher, () => 'both'), bothEntries = [...lowerEntries, ...higherEntries];
+      expectEntries(both, bothEntries);
+      const low = Math.floor(rng.random() * SIZE), high = low + Math.floor(rng.random() * SIZE);
+      expectEntries(both.withoutRange(low, high, true), bothEntries.filter(([key]) => key < low || key > high));
+      expectEntries(both, bothEntries);
+      expectEntries(lower, lowerEntries);
+      expectEntries(higher, higherEntries);
+    }
+  });
+
+  test('withoutRange of a full tree', () => {
+    const tree = buildTree(0, SIZE), entries = tree.toArray();
+    for (let low = 0; low < SIZE; low++) {
+      for (let high = low; high < SIZE; high++) {
+        expectEntries(tree.withoutRange(low, high, true), entries.filter(([key]) => key < low || key > high));
+        expectEntries(tree, entries);
+      }
+    }
   });
 });

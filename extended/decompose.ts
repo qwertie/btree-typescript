@@ -866,19 +866,26 @@ function balanceLeavesRight<K,V>(parent: BNodeInternal<K,V>, underfilled: BNode<
   const siblingIndex = parent.children.length - 2;
   const sibling = parent.children[siblingIndex];
   const index = sibling.keys.length - toTake;
+  // Note: reifyValues() relies on keys.length, so values must be moved before keys
+  if (sibling.hasValues() || underfilled.hasValues()) {
+    const movedValues = sibling.reifyValues().splice(index);
+    const values = underfilled.reifyValues();
+    values.unshift.apply(values, movedValues);
+  }
   const movedKeys = sibling.keys.splice(index);
-  const movedValues = sibling.values.splice(index);
   underfilled.keys.unshift.apply(underfilled.keys, movedKeys);
-  underfilled.values.unshift.apply(underfilled.values, movedValues);
   parent.keys[siblingIndex] = sibling.maxKey();
 }
 
 function balanceLeavesLeft<K,V>(parent: BNodeInternal<K,V>, underfilled: BNode<K, V>, toTake: number): void {
   const sibling = parent.children[1];
+  if (sibling.hasValues() || underfilled.hasValues()) {
+    const movedValues = sibling.reifyValues().splice(0, toTake);
+    const values = underfilled.reifyValues();
+    values.push.apply(values, movedValues);
+  }
   const movedKeys = sibling.keys.splice(0, toTake);
-  const movedValues = sibling.values.splice(0, toTake);
   underfilled.keys.push.apply(underfilled.keys, movedKeys);
-  underfilled.values.push.apply(underfilled.values, movedValues);
   parent.keys[0] = underfilled.maxKey();
 }
 
@@ -887,11 +894,13 @@ function updateRightMax<K, V>(node: BNodeInternal<K, V>, maxBelow: K): void {
 }
 
 function mergeRightEntries<K, V>(leaf: BNode<K, V>, entries: BNode<K, V>): void {
-  leaf.keys.push.apply(leaf.keys, entries.keys);
-  leaf.values.push.apply(leaf.values, entries.values);
+  leaf.mergeSibling(entries, 0);
 }
 
 function mergeLeftEntries<K, V>(leaf: BNode<K, V>, entries: BNode<K, V>): void{
+  if (leaf.hasValues() || entries.hasValues()) {
+    const values = leaf.reifyValues();
+    values.unshift.apply(values, entries.reifyValues());
+  }
   leaf.keys.unshift.apply(leaf.keys, entries.keys);
-  leaf.values.unshift.apply(leaf.values, entries.values);
 }
