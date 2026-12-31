@@ -766,6 +766,21 @@ Benchmarks (in milliseconds for integer keys/values)
 Version history
 ---------------
 
+### v2.2.1 ###
+
+- Bug fix: `get()` ignored `defaultValue` for keys above the highest key in trees with more than one node, returning `undefined` instead
+- Bug fix: with `BTree` in set mode (all values in a node are `undefined`), the following methods wrongly edited the shared array of `undefined`s: `changeIfPresent`, `editRange`, `editAll`, `mapValues`. This could make values show up in unrelated sets.
+- Bug fix: in a `BTree` that contains many `undefined` values in a row (enough to fill a node) followed by at least one non-`undefined` value), deleting pairs (by any means the causes a merge) could cause value(s) to be "lost" or appear at the wrong key:
+
+    ~~~ts
+    const tree = new BTree<number, string | undefined>(undefined, undefined, 4);
+    for (let k = 1; k <= 12; k++)
+      tree.set(k, k === 8 ? "eight" : undefined);
+    for (const k of [2, 4, 1, 5, 12, 3, 6, 8])
+      tree.delete(k);
+    tree.get(11) // Before the fix this was "eight", and get(8) was undefined
+    ~~~
+
 ### v2.2.0 ###
 
 - PRs from Taylor Williams:
@@ -863,8 +878,11 @@ Version history
 
 ### Endnote ###
 
-♥ This package was made to help people [learn TypeScript & React](http://typescript-react-primer.loyc.net/).
+- Are you a C# developer? You might like the similar data structures I made for C# ([BDictionary, BList, etc.](core.loyc.net/collections/alists-part2)), and other [dynamically persistent collection types](http://core.loyc.net/collections/), or [SyncLib](http://synclib.loyc.net/), a superior way to do serialization.
+- Making a multiplatform app? Try [Hydral](https://hydral.loyc.net/) and your UI becomes one-liners on every platform:
 
-Are you a C# developer? You might like the similar data structures I made for C# ([BDictionary, BList, etc.](core.loyc.net/collections/alists-part2)), and other [dynamically persistent collection types](http://core.loyc.net/collections/).
+        <e.Slider label="Heads" value={hydra.heads} min={1} max={9}/>
 
-You might think that the package name "sorted btree" is overly redundant, but I _did_ make a data structure similar to B+ Tree that is _not_ sorted. I called it the [A-List](http://core.loyc.net/collections/alists-part1) (C#). But yeah, the names `btree` and `bplustree` were already taken, so what was I supposed to do, right?
+- AI is wild right? I threw my years of interoperability work at AI and it made a [five-language compiler](https://github.com/qwertie/ecsharp/tree/poly/Poly) with lots of cool features!
+
+♥ I made this package to help people [learn TypeScript & React](http://typescript-react-primer.loyc.net/).
